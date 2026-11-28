@@ -1,0 +1,9 @@
+{
+  "source_commit": "73330699c2f3b1513f21ba90120c6c3ee6d6c33e",
+  "compiler": "g++-13 (Ubuntu 13.3.0-6ubuntu2~24.04.1) 13.3.0",
+  "existing_patch": "per-via-type permissions preserved",
+  "main_worktree_untouched": true,
+  "quick_fixture_root_present": false,
+  "catch2_available": false,
+  "native_rules_changed": false
+}

@@ -1,0 +1,3 @@
+Native check disabled explicitly: local kicad-cli is a nonfunctional shim. This run checks router behavior only.
+kicad-cli not found: KiCad DRC check skipped
+defaults 41/47 with 0 vias; options 49/49 with 42 vias

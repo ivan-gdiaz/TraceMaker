@@ -1,0 +1,30 @@
+{
+  "build": [
+    "cmake",
+    "--build",
+    "build/cpu-only",
+    "--target",
+    "tracemaker",
+    "-j",
+    "2"
+  ],
+  "directed": [
+    "python3",
+    "tests/integration/microvia_in_pad.py",
+    "build/cpu-only/src/app/tracemaker",
+    "build/micro-inpad-new"
+  ],
+  "old_binary_repro": [
+    "python3",
+    "tests/integration/microvia_in_pad.py",
+    "/home/adom/tools/TraceMaker/build/cpu-only/src/app/tracemaker",
+    "build/micro-inpad-old"
+  ],
+  "plane_smd": [
+    "python3",
+    "tests/integration/plane_smd.py",
+    "build/cpu-only/src/app/tracemaker",
+    "build/micro-inpad-planes"
+  ],
+  "quick": "TM_BINARY=build/cpu-only/src/app/tracemaker python3 bench/run.py --set quick --work 1000000 --jobs 2 --threads 1 --name apus-micro-inpad-quick"
+}

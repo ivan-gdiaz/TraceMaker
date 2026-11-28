@@ -1,0 +1,176 @@
+[
+  {
+    "case": "back-micro",
+    "open": 0,
+    "vias": [
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "In2.Cu",
+          "B.Cu"
+        ]
+      },
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "In2.Cu",
+          "B.Cu"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "back-disabled",
+    "open": 1,
+    "vias": []
+  },
+  {
+    "case": "back-board-veto",
+    "open": 1,
+    "vias": []
+  },
+  {
+    "case": "back-type-veto",
+    "open": 1,
+    "vias": []
+  },
+  {
+    "case": "back-through-veto",
+    "open": 0,
+    "vias": [
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "In2.Cu",
+          "B.Cu"
+        ]
+      },
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "In2.Cu",
+          "B.Cu"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "back-through",
+    "open": 0,
+    "vias": [
+      {
+        "micro": false,
+        "size": 0.35,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "B.Cu"
+        ]
+      },
+      {
+        "micro": false,
+        "size": 0.35,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "B.Cu"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "front-micro",
+    "open": 0,
+    "vias": [
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "In1.Cu"
+        ]
+      },
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "In1.Cu"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "front-disabled",
+    "open": 1,
+    "vias": []
+  },
+  {
+    "case": "front-board-veto",
+    "open": 1,
+    "vias": []
+  },
+  {
+    "case": "front-type-veto",
+    "open": 1,
+    "vias": []
+  },
+  {
+    "case": "front-through-veto",
+    "open": 0,
+    "vias": [
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "In1.Cu"
+        ]
+      },
+      {
+        "micro": true,
+        "size": 0.25,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "In1.Cu"
+        ]
+      }
+    ]
+  },
+  {
+    "case": "front-through",
+    "open": 0,
+    "vias": [
+      {
+        "micro": false,
+        "size": 0.35,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "B.Cu"
+        ]
+      },
+      {
+        "micro": false,
+        "size": 0.35,
+        "drill": 0.1,
+        "span": [
+          "F.Cu",
+          "B.Cu"
+        ]
+      }
+    ]
+  }
+]

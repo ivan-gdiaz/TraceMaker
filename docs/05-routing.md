@@ -582,6 +582,16 @@ two layers; on two four-layer boards with the setting switched on (EUC-VESC BJT,
 routing was complete or unchanged, KiCad reported no error on routed copper, and no micro via was needed. Like
 blind vias (§11): correct, no measurable gain on the boards at hand.
 
+**Exact pad-centre escape (isolated APUS adapter, D191).** With both `--via-in-pad` and `--micro-vias`,
+the pad-centre fallback first tests the ordinary minimum through via. When it is blocked, an outer pad may
+instead land on its adjacent inner layer through a legal class microvia, raised only to the microvia minima.
+The endpoint carries the chosen type, span, diameter and drill to commit, where that exact via is checked again.
+This never creates an inner-to-inner or nonadjacent microvia and never shrinks the minimum through via.
+The board must allow microvias, and per-type disallow rules remain effective; disallowing through vias alone
+does not suppress microvias. `tests/integration/microvia_in_pad.py` exercises both outer sides, the type/board
+vetoes and the through-via control at a 0.35 mm through minimum and 0.25/0.1 mm micro size. This remains an
+isolated experimental worktree pending the full routing regression tier.
+
 ## 22. Successive halving for the portfolio (M10, 2026-10-06)
 
 `--halving` (off): with more variants than threads, every variant runs on a small budget, the better half runs
@@ -743,7 +753,7 @@ pad's own layer.
 | Rule | Router | DRC (`tracemaker drc`) |
 |---|---|---|
 | `disallow track` by net, net class, type or layer, including `inDiffPair` | `RuleEngine::track_allowed` supplies per-net layer masks for pad cells, escapes, planar moves, via landings, diff-pair legs, escape corridors and fields. Through vias may pass through disallowed track layers. | `items_not_allowed`, once per item |
-| `disallow via`, `through_via`, `micro_via`, `buried_via` or `blind_via` with those conditions | `via_allowed(net, type)` is a per-net switch for each via type. `via` or `through_via` matching a through via on any layer leaves the net without vias of any type (blind, buried and micro vias are only tried where a through via is blocked). Blind/buried router probes have no span yet, so either keyword conservatively stops both; `micro_via` alone stops micro vias. | `items_not_allowed`; `blind_via` has exactly one outer span endpoint, `buried_via` none, micro remains separate (D80). |
+| `disallow via`, `through_via`, `micro_via`, `buried_via` or `blind_via` with those conditions | `via_allowed(net, type)` is a per-net switch for each via type. In the isolated D191 adapter, `through_via` does not disable permitted micro/blind vias; the common own-track clearance veto still applies to every type. Blind/buried router probes have no span yet, so either keyword conservatively stops both; `micro_via` alone stops micro vias. | `items_not_allowed`; `blind_via` has exactly one outer span endpoint, `buried_via` none, micro remains separate (D80). |
 | Positional, footprint or pad-dependent `disallow` (`insideArea`, `intersectsArea`, `enclosedByArea`, courtyard functions, `memberOfFootprint`, `Reference`, `Pad_Type`, `Pad_Number`, `Pin_Name`, `Width`, `Size_X/Y`, `Position_X/Y`) | Applied to every new track and via with its actual shape, width, position and span, in the exact checks before commit, escapes, pair legs and clean-up, and in the search's lattice tests (§34, D82). Not warned. | Nanometre-valued properties and comparisons; intersection/enclosure of copper, common area layers and physical front/back courtyard polygons (§33, D80). |
 | Rules whose condition does not parse, uses an unknown property/function anywhere, or contains a single numeric literal without units | Not applied; warned by name. | Not reported, including an unknown symbol in a short-circuited branch. `Parent.Reference` is not an alias (D80). |
 | Rules that use a KiCad function TraceMaker does not evaluate (`hasNetclass`, `hasComponentClass`, `fromTo`, `isMicroVia`, `isBlindBuriedVia`, `isBlindVia`, `isBuriedVia`, `isCoupledDiffPair`, `getField`, `memberOf`, `memberOfGroup`, `memberOfSheet`, `memberOfSheetOrChildren`, `insideCourtyard`, `insideFrontCourtyard`, `insideBackCourtyard`) | Kept, because KiCad applies them; warned by name. The call is taken as false, so the rule holds where the rest of its condition decides: `A.NetName == 'X' \|\| A.hasNetclass('Y')` still applies to X. | The same; a `disallow` whose evaluation reached the call is not reported (D80). |

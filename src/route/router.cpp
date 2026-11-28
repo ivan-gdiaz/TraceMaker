@@ -15,6 +15,7 @@
 #include <algorithm>
 #include <bit>
 #include <numbers>
+#include <optional>
 #include <chrono>
 #include <cmath>
 #include <cstdio>
@@ -414,9 +415,12 @@ struct Router::Impl {
       if (i >= net_layers.size()) continue;
       for (int l = 0; l < nl; ++l)
         if (tracks_ok(l) && obs->rules().track_allowed(n.id, l)) net_layers[i] |= model::layer_bit(l);
-      net_vias[i] = obs->rules().via_allowed(n.id) && !obs->rules().via_rule_hits_own_tracks(n.id) ? 1 : 0;
-      net_blind[i] = net_vias[i] && obs->rules().via_allowed(n.id, model::ViaType::Blind) ? 1 : 0;
-      net_micro[i] = net_vias[i] && obs->rules().via_allowed(n.id, model::ViaType::Micro) ? 1 : 0;
+      // A through-via restriction does not forbid the other via types. The common
+      // own-track clearance veto still applies independently to every type.
+      const bool can_join_tracks = !obs->rules().via_rule_hits_own_tracks(n.id);
+      net_vias[i] = can_join_tracks && obs->rules().via_allowed(n.id) ? 1 : 0;
+      net_blind[i] = can_join_tracks && obs->rules().via_allowed(n.id, model::ViaType::Blind) ? 1 : 0;
+      net_micro[i] = can_join_tracks && obs->rules().via_allowed(n.id, model::ViaType::Micro) ? 1 : 0;
     }
     // Factors below 1 are raised to 1: the octile and field heuristics assume no track is cheaper than its length.
     for (std::size_t l = 0; l < opt.layer_cost_pm.size() && l < static_cast<std::size_t>(nl); ++l)
@@ -788,6 +792,7 @@ struct Router::Impl {
     std::vector<Point> stub;                           // per cell: off-lattice escape point (or the pad centre)
     std::vector<std::int64_t> cost;                    // per cell: cost from the pad centre
     std::size_t in_pad_from = SIZE_MAX;                // cells from here on are via-in-pad endpoints (add_in_pad)
+    std::optional<model::Via> pad_via;                 // exact type, size and span offered by add_in_pad
     std::vector<int> drop_layer;                       // per cell (may be shorter): the pad's layer when the cell is reached through a via drop (stub = the via), else -1
   };
   // Off-lattice escapes: straight exits from the pad centre in 8 directions, exactly checked, joining the
@@ -1297,12 +1302,9 @@ struct Router::Impl {
     }
   }
   bool inner_ball(int pad) const { return !inner_ball_.empty() && inner_ball_[static_cast<std::size_t>(pad)]; }
-  bool in_pad_via_needed(int pad, int layer) const {
-    return opt.via_in_pad && !(b.pads[static_cast<std::size_t>(pad)].copper & model::layer_bit(layer));
-  }
   void add_in_pad(const Window& w, int pad, Endpoint& e) {
     const auto& p = b.pads[static_cast<std::size_t>(pad)];
-    if (std::popcount(p.copper) != 1 || !in_pad_sizes_known()) return;  // through-hole pads already reach every layer
+    if (!opt.allow_vias || std::popcount(p.copper) != 1 || !in_pad_sizes_known()) return;  // through-hole pads already reach every layer
     // One via per pad: a via another connection already placed in this pad is not duplicated (that connection
     // leaves through it; this one must use the pad's own layer).
     std::vector<int> near;
@@ -1312,21 +1314,34 @@ struct Router::Impl {
       if (it.kind == drc::ItemKind::Via && it.net == p.net && it.pos == p.pos && it.owner != current) return;
     }
     obs->set_pad_via_exempt(true);
-    const bool vip_blocked = obs->via_state(p.pos, in_pad_diameter(), in_pad_drill(), p.net, 0, soft) == 2;  // as commit() will check it
+    model::Via candidate{p.pos, in_pad_diameter(), in_pad_drill(), 0, nl - 1, model::ViaType::Through, p.net, false, sexpr::kNoNode};
+    bool vip_blocked = !vias_ok(p.net) || obs->via_state(p.pos, candidate.size, candidate.drill, p.net, 0, soft) == 2;
+    // A blocked through via must not hide a legal exact-position microvia escape.
+    // Keep its chosen span/type with the endpoint: commit must not turn it into a through via.
+    const int pad_layer = std::countr_zero(p.copper);
+    if (vip_blocked && micro_for(p.net) && (pad_layer == 0 || pad_layer == nl - 1)) {
+      const int adjacent = pad_layer == 0 ? 1 : nl - 2;
+      candidate = model::Via{p.pos, micro_diameter(p.net), micro_drill(p.net), std::min(pad_layer, adjacent),
+                             std::max(pad_layer, adjacent), model::ViaType::Micro, p.net, false, sexpr::kNoNode};
+      vip_blocked = obs->via_state_span(p.pos, candidate.size, candidate.drill, p.net, 0, soft, nullptr,
+                                        candidate.layer_top, candidate.layer_bottom, candidate.type) == 2;
+    }
     obs->set_pad_via_exempt(false);
     if (std::getenv("TM_DEBUG_INPAD"))
-      std::fprintf(stderr, "INPAD %s pad %d: via %.3f/%.3f %s\n", b.nets[static_cast<std::size_t>(p.net)].name.c_str(), pad, nm_to_mm(in_pad_diameter()),
-                   nm_to_mm(in_pad_drill()), vip_blocked ? "illegal" : "offered");
+      std::fprintf(stderr, "INPAD %s pad %d: %s via %.3f/%.3f L%d-L%d %s\n", b.nets[static_cast<std::size_t>(p.net)].name.c_str(), pad,
+                   candidate.type == model::ViaType::Micro ? "micro" : "through", nm_to_mm(candidate.size), nm_to_mm(candidate.drill),
+                   candidate.layer_top, candidate.layer_bottom, vip_blocked ? "illegal" : "offered");
     if (vip_blocked) return;
     const int gx = to_ix(p.pos.x), gy = to_iy(p.pos.y);
     if (gx < w.x0 || gy < w.y0 || gx >= w.x0 + w.w || gy >= w.y0 + w.h) return;
     const Point C = at(gx, gy);
     if (e.in_pad_from == SIZE_MAX) e.in_pad_from = e.cells.size();
+    e.pad_via = candidate;
     // Four vias' worth at the current via price (the clean-up stages raise via_cost_mult; a fixed price would make
     // the in-pad via the cheap option there).
     const std::int64_t cost = static_cast<std::int64_t>(4 * opt.via_cost_mm * via_cost_mult * via_mult_of(p.net) * 1e6) +
                               static_cast<std::int64_t>(std::hypot(static_cast<double>(C.x - p.pos.x), static_cast<double>(C.y - p.pos.y)));
-    for (int l = 0; l < nl; ++l) {
+    for (int l = candidate.layer_top; l <= candidate.layer_bottom; ++l) {
       if ((p.copper & model::layer_bit(l)) || !layer_ok(p.net, l)) continue;
       e.cells.emplace_back(l, static_cast<std::int64_t>(gy - w.y0) * w.w + (gx - w.x0));
       e.stub.push_back(p.pos);
@@ -1885,12 +1900,16 @@ struct Router::Impl {
     target_stub.clear();
     start_drop.clear();
     target_drop.clear();
+    start_pad_via.clear();
+    target_pad_via.clear();
     for (std::size_t k = 0; k < dst.cells.size(); ++k) {
       const auto key = cell_key(dst.cells[k].first, w.x0 + static_cast<int>(dst.cells[k].second % w.w), w.y0 + static_cast<int>(dst.cells[k].second / w.w));
       if (!target_stub.count(key) || dst.stub[k] == tp) {
         target_stub[key] = dst.stub[k];
         if (k < dst.drop_layer.size() && dst.drop_layer[k] >= 0) target_drop[key] = dst.drop_layer[k];
         else target_drop.erase(key);
+        if (k >= dst.in_pad_from && dst.pad_via) target_pad_via[key] = *dst.pad_via;
+        else target_pad_via.erase(key);
       }
     }
     (void)sp;
@@ -1903,6 +1922,8 @@ struct Router::Impl {
       start_stub[cell_key(l, w.x0 + cx, w.y0 + cy)] = src.stub[k];
       if (k < src.drop_layer.size() && src.drop_layer[k] >= 0) start_drop[cell_key(l, w.x0 + cx, w.y0 + cy)] = src.drop_layer[k];
       else start_drop.erase(cell_key(l, w.x0 + cx, w.y0 + cy));
+      if (k >= src.in_pad_from && src.pad_via) start_pad_via[cell_key(l, w.x0 + cx, w.y0 + cy)] = *src.pad_via;
+      else start_pad_via.erase(cell_key(l, w.x0 + cx, w.y0 + cy));
       sn[s] = SNode{g0, gen | (static_cast<std::uint32_t>(kNoDir) << 28), -1};
       if (h(l, w.x0 + cx, w.y0 + cy) >= kUnreachable) continue;
       push(g0, g0 + h(l, w.x0 + cx, w.y0 + cy), s);
@@ -2235,9 +2256,15 @@ struct Router::Impl {
       if (l.b == pb && on_pad(l.a, c.pad_b, l.layer) && obs->segment_state(l.a, l.b, l.layer, width, net, true, nullptr) == 2) merged.pop_back();
     }
     // Vias in pad where the path starts or ends on a layer the pad is not on (only offered by add_in_pad).
-    std::vector<Point> pad_vias;
-    if (!start_drops && in_pad_via_needed(c.pad_a, path.front().layer)) pad_vias.push_back(pa);
-    if (c.pad_b >= 0 && in_pad_via_needed(c.pad_b, path.back().layer)) pad_vias.push_back(pb);
+    std::vector<model::Via> pad_vias;
+    if (!start_drops) {
+      const auto it = start_pad_via.find(cell_key(path.front().layer, path.front().gx, path.front().gy));
+      if (it != start_pad_via.end()) pad_vias.push_back(it->second);
+    }
+    if (c.pad_b >= 0) {
+      const auto it = target_pad_via.find(cell_key(path.back().layer, path.back().gx, path.back().gy));
+      if (it != target_pad_via.end()) pad_vias.push_back(it->second);
+    }
     // The search keeps off layers without tracks; nothing may be committed there whatever produced the path.
     for (const auto& s : merged)
       if (!layer_ok(net, s.layer)) {
@@ -2248,8 +2275,8 @@ struct Router::Impl {
     bool ok = true;
     std::vector<int> victims;
     obs->set_pad_via_exempt(true);
-    for (const Point v : pad_vias)
-      if (obs->via_state(v, in_pad_diameter(), in_pad_drill(), net, 0, soft, &victims) == 2) ok = false;
+    for (const auto& v : pad_vias)
+      if (obs->via_state_span(v.pos, v.size, v.drill, net, 0, soft, &victims, v.layer_top, v.layer_bottom, v.type) == 2) ok = false;
     obs->set_pad_via_exempt(false);
     for (const auto& s : merged) {
       const int st = obs->segment_state(s.a, s.b, s.layer, width, net, soft, &victims);
@@ -2386,11 +2413,12 @@ struct Router::Impl {
       if (!through && !via_micro[k]) ++res.blind_vias;
       emit_via_add(id);
     }
-    for (const Point pv : pad_vias) {
-      b.vias.push_back(model::Via{pv, in_pad_diameter(), in_pad_drill(), 0, nl - 1, model::ViaType::Through, net, false, sexpr::kNoNode});
+    for (const auto& v : pad_vias) {
+      b.vias.push_back(v);
       const int id = static_cast<int>(b.vias.size() - 1);
       st.items.push_back(obs->add_via(id, current));
       near_mark(st.items.back(), +1);
+      if (v.type == model::ViaType::Micro) ++res.micro_vias;
       emit_via_add(id);
     }
     return true;
@@ -2697,6 +2725,7 @@ struct Router::Impl {
   }
   std::unordered_map<std::int64_t, Point> start_stub, target_stub;  // lattice point -> escape point (pad centre if none)
   std::unordered_map<std::int64_t, int> start_drop, target_drop;    // lattice point -> the pad's layer, when its stub is the via of a via drop
+  std::unordered_map<std::int64_t, model::Via> start_pad_via, target_pad_via;  // exact via-in-pad choice at each endpoint cell
   bool search_and_commit(const Connection& c, bool soft_mode) {
     soft = soft_mode;
     // Skip an attempt that already failed in exactly this situation.
@@ -5832,7 +5861,8 @@ struct Router::Impl {
         if (na >= nb) continue;
         const bool named = obs->rules().coupled_diff_pair(na, nb);
         if (!named && !((opt.pair_skew > 0 || !opt.pair_net_skew.empty()) && pair_wanted(na, nb))) continue;
-        auto mxs = named ? obs->rules().skew_constraint(na) : std::nullopt;
+        std::optional<Coord> mxs;
+        if (named) mxs = obs->rules().skew_constraint(na);
         // A custom rule of the board wins; then the pair's own limit (component rules); then --pair-skew-mm.
         if (!mxs)
           for (std::size_t k = 0; k < opt.pair_nets.size() && k < opt.pair_net_skew.size(); ++k)

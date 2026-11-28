@@ -1,0 +1,14 @@
+Traceback (most recent call last):
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/tests/integration/plane_smd.py", line 110, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/tests/integration/plane_smd.py", line 95, in main
+    d = json.loads(drc.read_text())
+                   ^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1029, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 1015, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'build/micro-inpad-planes/planes.drc.json'

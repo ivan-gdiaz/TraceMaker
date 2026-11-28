@@ -1,0 +1,28 @@
+run apus-micro-inpad-quick: 30 boards, quick, 1,000,000 work units per board, 2 jobs
+Traceback (most recent call last):
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/bench/run.py", line 452, in <module>
+    sys.exit(main())
+             ^^^^^^
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/bench/run.py", line 373, in main
+    for r in (fu.result() for fu in cf.as_completed(futs)):
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/bench/run.py", line 373, in <genexpr>
+    for r in (fu.result() for fu in cf.as_completed(futs)):
+              ^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 449, in result
+    return self.__get_result()
+           ^^^^^^^^^^^^^^^^^^^
+  File "/usr/lib/python3.12/concurrent/futures/_base.py", line 401, in __get_result
+    raise self._exception
+  File "/usr/lib/python3.12/concurrent/futures/thread.py", line 58, in run
+    result = self.fn(*self.args, **self.kwargs)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/bench/run.py", line 274, in run_board
+    before = drc(src)
+             ^^^^^^^^
+  File "/home/adom/tools/TraceMaker-microonly-iteration8/bench/run.py", line 77, in drc
+    st = path.stat()
+         ^^^^^^^^^^^
+  File "/usr/lib/python3.12/pathlib.py", line 842, in stat
+    return os.stat(self, follow_symlinks=follow_symlinks)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: '/home/adom/tools/TraceMaker-microonly-iteration8/bench/data/freerouting/scripts/benchmark/fixtures/PCBench/655_testboard/unrouted.kicad_pcb'
