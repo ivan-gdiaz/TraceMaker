@@ -428,6 +428,9 @@ class Checker {
         if (static_cast<std::size_t>(j) <= i) return;
         const Hole& c = holes[static_cast<std::size_t>(j)];
         const CopperItem* co = c.item >= 0 ? &cm_.items[static_cast<std::size_t>(c.item)] : nullptr;
+        // Disjoint blind/microvia drill spans never meet in the stackup.
+        if (a.via >= 0 && c.via >= 0 && ao && co &&
+            !((ao->span ? ao->span : ao->layers) & (co->span ? co->span : co->layers))) return;
         if (a.pad >= 0 && c.pad >= 0) {
           const auto& pa = b_.pads[static_cast<std::size_t>(a.pad)];
           const auto& pc = b_.pads[static_cast<std::size_t>(c.pad)];
@@ -487,6 +490,7 @@ class Checker {
         if ((a.via >= 0 && (c.kind == ItemKind::Via || c.kind == ItemKind::Pad)) || (a.pad >= 0 && a.item >= 0 && c.kind == ItemKind::Via)) return;
         if (a.pad >= 0 && c.footprint >= 0 && c.footprint == b_.pads[static_cast<std::size_t>(a.pad)].footprint) return;  // own footprint
         if (a.pad >= 0 && c.kind == ItemKind::Pad && b_.pads[static_cast<std::size_t>(c.index)].footprint == b_.pads[static_cast<std::size_t>(a.pad)].footprint && !a.plated) return;
+        if (a.via >= 0 && ao && !((ao->span ? ao->span : ao->layers) & c.layers)) return;
         const int layer = std::countr_zero(c.layers);
         const Coord req = re_.hole_clearance(ao, c, layer);
         // KiCad tests a track or via against holes (and a via's hole against copper) even at zero clearance:

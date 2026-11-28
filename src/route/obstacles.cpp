@@ -482,6 +482,14 @@ bool Obstacles::item_closer(const Shape& s, const drc::CopperItem& it, Coord req
   return false;
 }
 
+// A plated micro/blind-via hole exists only within its physical padstack span.
+// Pads (including NPTH) remain through-board obstacles, even without copper.
+bool Obstacles::hole_on_layer(const drc::Hole& h, int layer) const {
+  if (h.via < 0) return true;
+  const auto& v = b_.vias[static_cast<std::size_t>(h.via)];
+  return layer >= v.layer_top && layer <= v.layer_bottom;
+}
+
 int Obstacles::holes_edges_state(const Shape& s, model::NetId net, int layer, bool is_via_hole, Coord hole_r, bool ignore_routed,
                                  std::vector<int>* owners) const {
   // Copper (or a new via's hole) against other items' holes.
@@ -491,7 +499,7 @@ int Obstacles::holes_edges_state(const Shape& s, model::NetId net, int layer, bo
   hgrid_->query(s.box.inflated(std::max({hc, h2h, max_hole_local_}) + 1), [&](int id) {
     if (state == 2) return;
     const auto& h = cm_.holes[static_cast<std::size_t>(id)];
-    if (h.removed) return;
+    if (h.removed || !hole_on_layer(h, layer)) return;
     bool hit = false;
     if (!(h.net == net && net != 0 && h.plated) && geom::closer_than(s, h.shape, std::max(hc, h.clearance))) hit = true;
     if (!hit && is_via_hole) {
@@ -909,6 +917,7 @@ std::int32_t Obstacles::fixed_code(Point p, int layer, Coord hw, Coord margin, m
     if (code == kBlocked) return;
     const auto& h = cm_.holes[static_cast<std::size_t>(id)];
     if (h.removed || (h.item >= 0 && cm_.items[static_cast<std::size_t>(h.item)].owner >= 0)) return;
+    if (!via_probe && !hole_on_layer(h, layer)) return;
     if (geom::closer_than(s, h.shape, std::max(hc, h.clearance))) {
       if (h.plated && h.net != 0) add_net(h.net);
       else code = kBlocked;
@@ -1093,13 +1102,15 @@ int Obstacles::routed_copper_part(const Shape& s, int layer, model::NetId net, d
   return state;
 }
 
-// New copper against routed vias' holes of other nets (hole clearance; vias span every layer).
-int Obstacles::routed_via_holes_part(const Shape& s, model::NetId net, Coord hc, bool soft, std::vector<int>* owners) const {
+// New copper against routed vias' holes. A negative layer checks the whole stack.
+int Obstacles::routed_via_holes_part(const Shape& s, model::NetId net, Coord hc, bool soft, std::vector<int>* owners, int layer) const {
   int state = 0;
   rgrid_->query(s.box.inflated(hc + 1), [&](int id) {
     if (state == 2) return;
     const auto& it = cm_.items[static_cast<std::size_t>(id)];
     if (it.removed || it.kind != drc::ItemKind::Via || (it.net == net && net != 0)) return;
+    const auto& via = b_.vias[static_cast<std::size_t>(it.index)];
+    if (layer >= 0 && (layer < via.layer_top || layer > via.layer_bottom)) return;
     if (geom::closer_than_disk(s, it.pos, b_.vias[static_cast<std::size_t>(it.index)].drill / 2, hc)) {
       if (soft) {
         state = 1;
@@ -1134,13 +1145,15 @@ int Obstacles::routed_hole_copper_part(const Shape& h, int layer, model::NetId n
 }
 
 // A new via hole against routed vias' holes (hole to hole, any net).
-int Obstacles::routed_hole_to_hole_part(const Shape& hole, bool soft, std::vector<int>* owners) const {
+int Obstacles::routed_hole_to_hole_part(const Shape& hole, bool soft, std::vector<int>* owners, int layer) const {
   const Coord h2h = re_->router_hole_to_hole();
   int state = 0;
   rgrid_->query(hole.box.inflated(h2h + 1), [&](int id) {
     if (state == 2) return;
     const auto& it = cm_.items[static_cast<std::size_t>(id)];
     if (it.removed || it.kind != drc::ItemKind::Via) return;
+    const auto& via = b_.vias[static_cast<std::size_t>(it.index)];
+    if (layer >= 0 && (layer < via.layer_top || layer > via.layer_bottom)) return;
     if (geom::closer_than_disk(hole, it.pos, b_.vias[static_cast<std::size_t>(it.index)].drill / 2, h2h)) {
       if (soft) {
         state = 1;
@@ -1159,7 +1172,7 @@ int Obstacles::routed_state(const Shape& s, int layer, model::NetId net, drc::It
   if (state == 2) return state;
   const Coord hc = re_->router_hole_clearance();
   if (hc > 0) {
-    state = std::max(state, routed_via_holes_part(s, net, hc, soft, owners));
+    state = std::max(state, routed_via_holes_part(s, net, hc, soft, owners, layer));
     if (via_hole && state != 2) state = std::max(state, routed_hole_copper_part(scratch_hole(s.pts[0], hole_r), layer, net, hc, soft, owners));
   }
   if (state != 2) state = std::max(state, physical_copper_state(s, kind, net, layer, false, true, soft, owners));
@@ -1167,7 +1180,7 @@ int Obstacles::routed_state(const Shape& s, int layer, model::NetId net, drc::It
   if (state == 2 || !via_hole) return state;
   state = std::max(state, physical_hole_state(scratch_hole(s.pts[0], hole_r), net, layer, false, true, soft, owners));
   if (state == 2) return state;
-  return std::max(state, routed_hole_to_hole_part(scratch_hole(s.pts[0], hole_r), soft, owners));
+  return std::max(state, routed_hole_to_hole_part(scratch_hole(s.pts[0], hole_r), soft, owners, layer));
 }
 
 int Obstacles::routed_via_state(const Shape& s, model::LayerMask layers, model::NetId net, bool soft, Coord hole_r) const {
@@ -1179,16 +1192,18 @@ int Obstacles::routed_via_state(const Shape& s, model::LayerMask layers, model::
     if (!(layers & model::layer_bit(l))) continue;
     state = std::max(state, routed_copper_part(s, l, net, drc::ItemKind::Via, soft, nullptr));
     if (state == 2) return state;
-    if (hc > 0) state = std::max(state, routed_hole_copper_part(hole, l, net, hc, soft, nullptr));
+    if (hc > 0) {
+      state = std::max(state, routed_hole_copper_part(hole, l, net, hc, soft, nullptr));
+      state = std::max(state, routed_via_holes_part(s, net, hc, soft, nullptr, l));
+    }
+    state = std::max(state, routed_hole_to_hole_part(hole, soft, nullptr, l));
     if (state == 2) return state;
     state = std::max(state, physical_copper_state(s, drc::ItemKind::Via, net, l, false, true, soft, nullptr));
     if (state != 2) state = std::max(state, physical_state(s, drc::ItemKind::Via, net, l, false, true, soft, nullptr));
     if (state != 2) state = std::max(state, physical_hole_state(hole, net, l, false, true, soft, nullptr));
     if (state == 2) return state;
   }
-  if (hc > 0) state = std::max(state, routed_via_holes_part(s, net, hc, soft, nullptr));
-  if (state == 2) return state;
-  return std::max(state, routed_hole_to_hole_part(hole, soft, nullptr));
+  return state;
 }
 
 void Obstacles::routed_items_in(const geom::Box& box, std::vector<int>& out) const {

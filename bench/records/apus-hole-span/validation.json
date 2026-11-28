@@ -1,0 +1,11 @@
+{
+  "cpu_binary_sha256": "874644e4b218c24d650655f23c74a35c2ff2a34e39343eeb36dcfaab732f169b",
+  "tests": {
+    "cases": 59,
+    "assertions": 820697
+  },
+  "native_version": "10.0.8",
+  "native_error_counts_match": true,
+  "apus_accepted_opens": 8,
+  "apus_board_improvement_claimed": false
+}

@@ -1,0 +1,22 @@
+{
+ "coordinate_units": "mm",
+ "source": "tracemaker",
+ "unconnected_items": [],
+ "violations": [
+  {
+   "description": "",
+   "items": [
+    {
+     "description": "Via [OTHER]",
+     "pos": {
+      "x": 10.0,
+      "y": 10.0
+     }
+    }
+   ],
+   "severity": "warning",
+   "type": "via_dangling"
+  }
+ ],
+ "warnings": []
+}

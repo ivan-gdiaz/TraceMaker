@@ -1,0 +1,67 @@
+{
+ "coordinate_units": "mm",
+ "source": "tracemaker",
+ "unconnected_items": [],
+ "violations": [
+  {
+   "actual_mm": 0.025,
+   "description": "",
+   "items": [
+    {
+     "description": "Track [SIGNAL] on In1.Cu",
+     "pos": {
+      "x": 8.0,
+      "y": 10.2
+     }
+    },
+    {
+     "description": "Via [OTHER]",
+     "pos": {
+      "x": 10.0,
+      "y": 10.0
+     }
+    }
+   ],
+   "required_mm": 0.075,
+   "severity": "error",
+   "type": "clearance"
+  },
+  {
+   "description": "",
+   "items": [
+    {
+     "description": "Track [SIGNAL] on In1.Cu",
+     "pos": {
+      "x": 8.0,
+      "y": 10.2
+     }
+    },
+    {
+     "description": "Via [OTHER]",
+     "pos": {
+      "x": 10.0,
+      "y": 10.0
+     }
+    }
+   ],
+   "required_mm": 0.15,
+   "severity": "error",
+   "type": "hole_clearance"
+  },
+  {
+   "description": "",
+   "items": [
+    {
+     "description": "Via [OTHER]",
+     "pos": {
+      "x": 10.0,
+      "y": 10.0
+     }
+    }
+   ],
+   "severity": "warning",
+   "type": "via_dangling"
+  }
+ ],
+ "warnings": []
+}

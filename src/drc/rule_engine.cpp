@@ -1076,6 +1076,8 @@ std::string RuleEngine::track_width_severity(const CopperItem& t, int layer) con
 
 Coord RuleEngine::via_diameter_min(const CopperItem& v) const {
   Coord req = r_.minimums.via_diameter;
+  if (v.kind == ItemKind::Via && v.index >= 0 && b_.vias[static_cast<std::size_t>(v.index)].type == model::ViaType::Micro)
+    req = r_.minimums.microvia_diameter;
   if (auto c = custom_min("via_diameter", &v, nullptr, -1)) req = *c;
   return req;
 }
@@ -1088,6 +1090,9 @@ Coord RuleEngine::annular_width_min(const CopperItem& v) const {
 
 Coord RuleEngine::hole_size_min(const CopperItem* owner) const {
   Coord req = r_.minimums.through_hole_diameter;
+  if (owner && owner->kind == ItemKind::Via && owner->index >= 0 &&
+      b_.vias[static_cast<std::size_t>(owner->index)].type == model::ViaType::Micro)
+    req = r_.minimums.microvia_drill;
   if (auto c = custom_min("hole_size", owner, nullptr, -1)) req = *c;
   return req;
 }

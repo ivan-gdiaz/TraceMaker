@@ -118,6 +118,7 @@ class Obstacles {
   mutable long rej_outside = 0, rej_copper = 0, rej_other = 0, checks = 0;
 
  private:
+  bool hole_on_layer(const drc::Hole& h, int layer) const;
   int copper_state(const geom::Shape& s, const drc::CopperItem& probe, int layer, bool ignore_routed, std::vector<int>* owners) const;
   // True if `s` is closer than `req` to the copper of `it`. A zone fill answers from its edge index
   // (geom::PolygonIndex, exact), so a probe costs the fill's nearby edges instead of all of them.
@@ -137,9 +138,9 @@ class Obstacles {
   // copper no new item may come near. `net` stands in for the class in the rules' conditions.
   void physical_codes(const geom::Shape& s, drc::ItemKind kind, model::NetId net, int layer, const std::function<void(model::NetId)>& hit) const;
   int routed_copper_part(const geom::Shape& s, int layer, model::NetId net, drc::ItemKind kind, bool soft, std::vector<int>* owners) const;
-  int routed_via_holes_part(const geom::Shape& s, model::NetId net, Coord hc, bool soft, std::vector<int>* owners) const;
+  int routed_via_holes_part(const geom::Shape& s, model::NetId net, Coord hc, bool soft, std::vector<int>* owners, int layer = -1) const;
   int routed_hole_copper_part(const geom::Shape& h, int layer, model::NetId net, Coord hc, bool soft, std::vector<int>* owners) const;
-  int routed_hole_to_hole_part(const geom::Shape& hole, bool soft, std::vector<int>* owners) const;
+  int routed_hole_to_hole_part(const geom::Shape& hole, bool soft, std::vector<int>* owners, int layer = -1) const;
   std::int32_t via_hole_code(geom::Point p, Coord drill, Coord margin, model::NetId probe_net, std::int32_t code) const;
   void setup_coupling();
   struct GapBounds {

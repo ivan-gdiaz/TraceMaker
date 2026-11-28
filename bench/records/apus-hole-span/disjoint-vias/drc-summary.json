@@ -1,0 +1,13 @@
+{
+  "violations": {
+    "warning:via_dangling": 2
+  },
+  "unconnected_items": {},
+  "schematic_parity": {},
+  "input_sha256": {
+    "apus_ring.kicad_pcb": "8fb4f933b8ba78bc006690971183cf03ffad98366e343b5789ca1a4c1d465aec",
+    "apus_ring.kicad_pro": "bb7cfec1e2847434df38fe7faa711f0755dcadab4d22ca7fc24151f40dcfd4d8",
+    "apus_ring.kicad_dru": "edd74546c3a662048c2f81cace7014020026bf6586abc6b7333db7df5644bfc7"
+  },
+  "kicad_version": "10.0.8"
+}

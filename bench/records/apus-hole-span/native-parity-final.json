@@ -1,0 +1,23 @@
+[
+  {
+    "case": "opposite",
+    "native_errors": {},
+    "tracemaker_errors": {}
+  },
+  {
+    "case": "same",
+    "native_errors": {
+      "clearance": 1,
+      "hole_clearance": 1
+    },
+    "tracemaker_errors": {
+      "clearance": 1,
+      "hole_clearance": 1
+    }
+  },
+  {
+    "case": "disjoint-vias",
+    "native_errors": {},
+    "tracemaker_errors": {}
+  }
+]
